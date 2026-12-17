@@ -41,7 +41,7 @@ Bluebikes publishes trip data with a delay of weeks to months, so a forecast mad
 | Model | Uses yesterday's pickups | Hourly MAE | Daily error |
 |---|---|---|---|
 | Full model (`05_train.R`) | Yes | 0.714 | 22.5% |
-| Forecast model (`07_train_forecast.R`) | No | 0.761 | 26.6% |
+| Forecast model (`07_train_forecast.R`) | No | 0.750 | 25.3% |
 | Station average baseline | No | 0.761 | 33.6% |
 
 The forecast model is the one that runs nightly. MAE is the average number of bikes the prediction is off by, per station per hour.
@@ -96,14 +96,13 @@ To run the forecast nightly on macOS, `com.shaar.bluebikes-forecast.plist` is a 
 ## Limitations
 
 - The live forecast uses forecast weather, which is less accurate than the observed weather used in testing, so live accuracy will be somewhat lower than the test results.
-- Semester dates are approximate, and university breaks such as Thanksgiving week are not modeled. The model overpredicts the days after Thanksgiving for this reason.
+- Semester and spring break dates are approximate. Holiday periods (the Friday after Thanksgiving, December 24 to January 1) and school breaks are flagged, but the training data contains only one Thanksgiving (November 2025 was unpublished), so the model still overpredicts the days after Thanksgiving by around 60%.
 - Events (games, concerts, the Marathon route itself) are not modeled beyond the Patriots' Day holiday flag.
 - Station locations come from the trip records, and stations added after November 2026 are not yet in the forecast.
 
 ## Next steps
 
 - Record the Bluebikes live station feed every few minutes to estimate recent pickups, so the live model can use the same features as the full model.
-- Add university break dates.
 
 ## Author
 
