@@ -27,13 +27,13 @@ features <- features |>
   left_join(hist_avg_train, by = c("station_id", "dow", "hour_of_day")) |>
   mutate(
     station_code = match(station_id, station_codes) - 1L,
-    across(c(is_weekend, is_holiday, is_precip, in_semester), as.integer)
+    across(c(is_weekend, is_holiday, is_precip, in_semester, is_holiday_period, school_break), as.integer)
   )
 
 # Only inputs that are available the evening before
 feature_cols <- c(
   "station_code", "hour_of_day", "dow", "month", "is_weekend", "is_holiday",
-  "in_semester", "temp_f", "precip_in", "snow_in", "wind_mph", "is_precip",
+  "in_semester", "is_holiday_period", "school_break", "temp_f", "precip_in", "snow_in", "wind_mph", "is_precip",
   "precip_last3h", "snow_last24h", "hist_avg"
 )
 
@@ -93,6 +93,16 @@ message("\nForecast model, test months:")
 message("  Hourly MAE: ", round(metrics$hourly_mae, 3))
 message("  Daily error (WAPE): ", round(metrics$daily_wape * 100, 1), "%")
 message("  Baseline daily error: ", round(metrics$baseline_daily_wape * 100, 1), "%")
+
+# Check the days the old model got wrong: Thanksgiving week 2026
+message("\nThanksgiving week 2026, whole system:")
+daily |>
+  filter(date >= as.Date("2026-11-24"), date <= as.Date("2026-11-30")) |>
+  group_by(date) |>
+  summarise(actual = sum(pickups), predicted = round(sum(pred)), .groups = "drop") |>
+  mutate(day = format(date, "%a %b %d"), error_pct = round((predicted / actual - 1) * 100)) |>
+  select(day, actual, predicted, error_pct) |>
+  print()
 
 # ---- Save everything the nightly job reads ----
 dir.create("models", showWarnings = FALSE)

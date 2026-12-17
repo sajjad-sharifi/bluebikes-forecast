@@ -27,13 +27,13 @@ features <- features |>
   left_join(hist_avg, by = c("station_id", "dow", "hour_of_day")) |>
   mutate(
     station_code = match(station_id, stations) - 1L,
-    across(c(is_weekend, is_holiday, is_precip, in_semester), as.integer)
+    across(c(is_weekend, is_holiday, is_precip, in_semester, is_holiday_period, school_break), as.integer)
   )
 
 # Month is back in now that every month appears in training
 feature_cols <- c(
   "station_code", "hour_of_day", "dow", "month", "is_weekend", "is_holiday",
-  "in_semester", "temp_f", "precip_in", "snow_in", "wind_mph", "is_precip",
+  "in_semester", "is_holiday_period", "school_break", "temp_f", "precip_in", "snow_in", "wind_mph", "is_precip",
   "precip_last3h", "snow_last24h",
   "pickups_lag_1d", "pickups_lag_7d", "roll_4w", "roll_8w", "hist_avg"
 )

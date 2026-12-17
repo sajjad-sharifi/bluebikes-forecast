@@ -56,6 +56,25 @@ semesters <- tibble(
 semester_days <- do.call(c, Map(function(s, e) seq(s, e, by = "day"),
                                 semesters$start, semesters$end))
 
+# ---- Holiday periods and school breaks ----
+# Days around holidays when offices close and people travel, beyond the
+# official holiday itself: the Friday after Thanksgiving and Dec 24 to Jan 1
+thanksgivings <- do.call(c, lapply(2024:2026, function(y) nth_wday(y, 11, 4, 4)))
+holiday_period_days <- c(
+  thanksgivings + 1,
+  do.call(c, lapply(2023:2026, function(y) seq(make_date(y, 12, 24), make_date(y + 1, 1, 1), by = "day")))
+)
+# Weeks when many students leave town: Thanksgiving (Wednesday to Sunday)
+# and an approximate spring break window covering most Boston universities
+spring_breaks <- tibble(
+  start = as.Date(c("2024-03-09", "2025-03-08", "2026-03-07")),
+  end   = as.Date(c("2024-03-24", "2025-03-23", "2026-03-22"))
+)
+school_break_days <- c(
+  do.call(c, lapply(thanksgivings, function(d) seq(d - 1, d + 3, by = "day"))),
+  do.call(c, Map(function(s, e) seq(s, e, by = "day"), spring_breaks$start, spring_breaks$end))
+)
+
 # ---- Lag features ----
 # Pickups at the same station and same clock hour 1 day and 7 days earlier.
 # Built with joins on time, not row offsets, so missing months give NA
@@ -86,6 +105,8 @@ features <- station_hours |>
     is_holiday  = date %in% holidays,
     is_precip   = precip_in > 0,
     in_semester = date %in% semester_days,
+    is_holiday_period = date %in% holiday_period_days,
+    school_break      = date %in% school_break_days,
     split       = if_else(hour < split_date, "train", "test")
   )
 

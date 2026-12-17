@@ -87,6 +87,22 @@ semesters <- tibble(
 semester_days <- do.call(c, Map(function(s, e) seq(s, e, by = "day"),
                                 semesters$start, semesters$end))
 
+# Holiday periods and school breaks, same definitions as in training
+thanksgivings <- do.call(c, lapply((yr - 1):(yr + 1), function(y) nth_wday(y, 11, 4, 4)))
+holiday_period_days <- c(
+  thanksgivings + 1,
+  do.call(c, lapply((yr - 1):(yr + 1), function(y) seq(make_date(y, 12, 24), make_date(y + 1, 1, 1), by = "day")))
+)
+# Approximate spring breaks; add new ones here each year
+spring_breaks <- tibble(
+  start = as.Date(c("2026-03-07", "2027-03-06")),
+  end   = as.Date(c("2026-03-22", "2027-03-21"))
+)
+school_break_days <- c(
+  do.call(c, lapply(thanksgivings, function(d) seq(d - 1, d + 3, by = "day"))),
+  do.call(c, Map(function(s, e) seq(s, e, by = "day"), spring_breaks$start, spring_breaks$end))
+)
+
 # ---- Build tomorrow's station-hour grid ----
 day_start <- ymd_hms(paste(target_date, "00:00:00"), tz = tz_bos)
 day_end   <- ymd_hms(paste(target_date + 1, "00:00:00"), tz = tz_bos)
@@ -101,6 +117,8 @@ grid <- expand_grid(station_id = stations$station_id, hour = hours) |>
     is_weekend   = as.integer(dow >= 6),
     is_holiday   = as.integer(as_date(hour) %in% holidays),
     in_semester  = as.integer(as_date(hour) %in% semester_days),
+    is_holiday_period = as.integer(as_date(hour) %in% holiday_period_days),
+    school_break      = as.integer(as_date(hour) %in% school_break_days),
     is_precip    = as.integer(precip_in > 0),
     station_code = match(station_id, station_codes) - 1L
   ) |>
