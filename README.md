@@ -110,4 +110,6 @@ To run the forecast nightly on macOS, `com.shaar.bluebikes-forecast.plist` is a 
 
 Sajjad Sharifi, MS Urban Informatics, Northeastern University.
 
+Built with Claude (Anthropic) as a coding assistant. I set the goals, ran and debugged the pipeline on my own server, and reviewed every result.
+
 Trip data is provided by Bluebikes under the Bluebikes Data License Agreement, linked from the [System Data page](https://bluebikes.com/system-data).
