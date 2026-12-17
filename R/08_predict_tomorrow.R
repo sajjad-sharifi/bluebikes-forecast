@@ -177,21 +177,32 @@ dash <- list(
 
 json <- toJSON(dash, auto_unbox = TRUE, digits = NA, na = "null")
 
-# Drop the data into the page template
+# ---- Build the pages ----
 template <- paste(readLines("dashboard/template.html", warn = FALSE), collapse = "\n")
 
-# CARTO basemap key, kept in a local file that is never committed to Git.
-# Without it the dashboard falls back to Esri's gray canvas basemap.
-key_file  <- "config/carto_key.txt"
-carto_key <- if (file.exists(key_file)) trimws(readLines(key_file, n = 1, warn = FALSE)) else ""
-template  <- gsub("__CARTO_KEY__", carto_key, template, fixed = TRUE)
-parts <- strsplit(template, "__DASHBOARD_DATA__", fixed = TRUE)[[1]]
-html <- paste0(parts[1], json, parts[2])
+# CARTO basemap keys live in config/, which is never committed to Git.
+#   carto_key.txt         private key for the local dashboard (no website restriction)
+#   carto_key_public.txt  key restricted to the GitHub Pages address, for the public page
+# Without a key, the page falls back to Esri's gray canvas basemap.
+read_key <- function(path) {
+  if (file.exists(path)) trimws(readLines(path, n = 1, warn = FALSE)) else ""
+}
+make_page <- function(key) {
+  page  <- gsub("__CARTO_KEY__", key, template, fixed = TRUE)
+  parts <- strsplit(page, "__DASHBOARD_DATA__", fixed = TRUE)[[1]]
+  paste0(parts[1], json, parts[2])
+}
 
-writeLines(html, "dashboard/index.html")
-writeLines(html, file.path("forecasts", paste0("dashboard_", target_date, ".html")))
+local_html <- make_page(read_key("config/carto_key.txt"))
+writeLines(local_html, "dashboard/index.html")
+writeLines(local_html, file.path("forecasts", paste0("dashboard_", target_date, ".html")))
+
+# Public copy for GitHub Pages
+dir.create("docs", showWarnings = FALSE)
+writeLines(make_page(read_key("config/carto_key_public.txt")), "docs/index.html")
+if (!file.exists("docs/.nojekyll")) invisible(file.create("docs/.nojekyll"))
 
 message("Stations: ", nrow(station_summary),
         " | Expected pickups: ", format(dash$total, big.mark = ","),
         " | High ", dash$weather$high, "F, precip ", dash$weather$precip, " in")
-message("Saved forecasts/forecast_", target_date, ".csv and dashboard/index.html")
+message("Saved forecasts/forecast_", target_date, ".csv, dashboard/index.html and docs/index.html")

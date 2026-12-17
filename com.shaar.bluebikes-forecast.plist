@@ -7,8 +7,8 @@
 
   <key>ProgramArguments</key>
   <array>
-    <string>/Library/Frameworks/R.framework/Resources/bin/Rscript</string>
-    <string>R/08_predict_tomorrow.R</string>
+    <string>/bin/zsh</string>
+    <string>nightly.sh</string>
   </array>
 
   <key>WorkingDirectory</key>

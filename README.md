@@ -4,6 +4,8 @@ A machine learning model that predicts how many Bluebikes will be picked up at e
 
 Built in R with LightGBM, using public Bluebikes trip records and Open-Meteo weather data.
 
+**Live dashboard:** [sajjad-sharifi.github.io/bluebikes-forecast](https://sajjad-sharifi.github.io/bluebikes-forecast/), updated every night at 9 pm Boston time.
+
 ![Nightly forecast dashboard](figures/00_dashboard.png)
 
 ![Daily pickups, actual vs model vs baseline](figures/01_system_daily.png)
@@ -91,7 +93,7 @@ Rscript R/08_predict_tomorrow.R
 
 The full run was built on a Mac Mini with 16 GB of memory and takes roughly an hour, most of it in training. `08_predict_tomorrow.R` then writes `dashboard/index.html` and `forecasts/forecast_<date>.csv`.
 
-To run the forecast nightly on macOS, `com.shaar.bluebikes-forecast.plist` is a launchd job that runs `08_predict_tomorrow.R` at 9 pm. Edit the paths inside it to match your machine before loading it.
+To run the forecast nightly on macOS, `com.shaar.bluebikes-forecast.plist` is a launchd job that runs `nightly.sh` at 9 pm. The script runs `08_predict_tomorrow.R` and pushes the public page in `docs/` to GitHub Pages. Edit the paths in both files to match your machine before loading it.
 
 ## Limitations
 
