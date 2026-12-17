@@ -1,4 +1,4 @@
-# Bluebikes demand forecast
+# Bluebikes Demand Forecast
 
 A machine learning model that predicts how many Bluebikes will be picked up at every station in Boston, Cambridge and the surrounding cities, for every hour of the next day. It runs every night on a home server, pulls the weather forecast, and publishes tomorrow's forecast as an interactive dashboard.
 
