@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.shaar.bluebikes-forecast</string>
+
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Library/Frameworks/R.framework/Resources/bin/Rscript</string>
+    <string>R/08_predict_tomorrow.R</string>
+  </array>
+
+  <key>WorkingDirectory</key>
+  <string>/Users/sajjadsharifi/projects/bluebikes-forecast</string>
+
+  <!-- Every night at 9:00 pm -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>21</integer>
+    <key>Minute</key>
+    <integer>0</integer>
+  </dict>
+
+  <key>StandardOutPath</key>
+  <string>/Users/sajjadsharifi/projects/bluebikes-forecast/logs/forecast.log</string>
+  <key>StandardErrorPath</key>
+  <string>/Users/sajjadsharifi/projects/bluebikes-forecast/logs/forecast.log</string>
+</dict>
+</plist>

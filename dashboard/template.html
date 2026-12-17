@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bluebikes demand forecast</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;800&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+  :root {
+    --paper: #F3F5F4;
+    --surface: #FFFFFF;
+    --ink: #17232E;
+    --muted: #5B6873;
+    --rule: #D6DDE1;
+    --river: #1F5E8C;
+    --river-soft: #CFDEEA;
+    --signal: #C77D02;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #0F171E;
+      --surface: #16212A;
+      --ink: #E6ECEF;
+      --muted: #93A1AC;
+      --rule: #2A3843;
+      --river: #6FA8D6;
+      --river-soft: #22405A;
+      --signal: #F0B53A;
+      color-scheme: dark;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "Public Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 44px 32px 64px; }
+
+  /* Header */
+  .top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 32px;
+    align-items: end;
+    padding-bottom: 28px;
+    border-bottom: 3px solid var(--ink);
+  }
+  .kicker { margin: 0 0 8px; font-weight: 600; color: var(--river); }
+  h1 {
+    margin: 0;
+    font-size: clamp(2.3rem, 5.4vw, 3.9rem);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+  }
+  .summary { margin: 14px 0 0; max-width: 58ch; font-size: 1.1rem; color: var(--muted); }
+  .summary b { color: var(--ink); font-weight: 600; }
+
+  .weather { display: flex; gap: 32px; margin: 0; }
+  .weather dt { font-size: 0.875rem; color: var(--muted); }
+  .weather dd { margin: 2px 0 0; font-size: 1.65rem; font-weight: 600; line-height: 1.1; }
+
+  /* Hourly curve */
+  .curve { padding: 32px 0 4px; }
+  .curve-head {
+    display: flex; flex-wrap: wrap; gap: 12px 20px;
+    align-items: baseline; justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .curve-head h2 { margin: 0; font-size: 1.2rem; font-weight: 600; }
+  #curve svg { display: block; width: 100%; height: auto; overflow: visible; }
+  #curve .grid-line { stroke: var(--rule); stroke-width: 1; }
+  #curve .axis-text { fill: var(--muted); font-size: 13px; font-family: inherit; }
+  #curve .bar { fill: var(--river); }
+  #curve .bar.peak { fill: var(--signal); }
+  #curve .peak-label { fill: var(--ink); font-size: 14px; font-weight: 600; font-family: inherit; }
+
+  button { font: inherit; color: inherit; }
+  .reset {
+    border: 1px solid var(--rule); background: var(--surface);
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 0.9rem;
+  }
+  .reset:hover { border-color: var(--ink); }
+  .reset[hidden] { display: none; }
+
+  /* Map and station list */
+  .main {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 36px;
+    margin-top: 28px;
+  }
+  .main h2 { margin: 0 0 12px; font-size: 1.2rem; font-weight: 600; }
+  #map {
+    height: 600px;
+    border: 1px solid var(--rule);
+    border-radius: 4px;
+    background: var(--surface);
+  }
+  .map-note { margin: 10px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+  .stations { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
+  .stations li { border-bottom: 1px solid var(--rule); }
+  .stations button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 2.2ch minmax(0, 1fr) 76px 4.5ch;
+    gap: 14px;
+    align-items: center;
+    padding: 9px 6px;
+    background: none; border: 0; text-align: left; cursor: pointer;
+  }
+  .stations button:hover { background: var(--surface); }
+  .stations button[aria-pressed="true"] { background: var(--surface); box-shadow: inset 3px 0 0 var(--signal); }
+  .rank { color: var(--muted); font-size: 0.85rem; text-align: right; }
+  .sname { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .speak { display: block; font-size: 0.82rem; color: var(--muted); }
+  .spark { width: 76px; height: 26px; display: block; }
+  .spark path { fill: none; stroke: var(--river); stroke-width: 1.6; }
+  .sdaily { text-align: right; font-weight: 600; }
+
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+  /* Footer */
+  .about {
+    margin-top: 48px; padding-top: 24px; border-top: 1px solid var(--rule);
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 36px;
+    color: var(--muted); font-size: 0.95rem;
+  }
+  .about h2 { margin: 0 0 8px; font-size: 1rem; font-weight: 600; color: var(--ink); }
+  .about p { margin: 0 0 10px; max-width: 64ch; }
+
+  /* Leaflet in theme colours */
+  .leaflet-container { font-family: inherit; background: var(--surface); }
+  .leaflet-tooltip {
+    background: var(--surface); color: var(--ink);
+    border: 1px solid var(--rule); border-radius: 4px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12);
+    font-size: 13px; line-height: 1.4; padding: 6px 9px;
+  }
+  .leaflet-tooltip-top:before { border-top-color: var(--rule); }
+  .leaflet-control-attribution { font-size: 10px; }
+
+  @media (max-width: 900px) {
+    .wrap { padding: 28px 18px 48px; }
+    .top { grid-template-columns: 1fr; gap: 20px; }
+    .main { grid-template-columns: 1fr; }
+    #map { height: 440px; }
+    .about { grid-template-columns: 1fr; gap: 12px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { scroll-behavior: auto !important; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <p class="kicker">Bluebikes demand forecast</p>
+      <h1 id="dateTitle">Tomorrow</h1>
+      <p class="summary" id="summary"></p>
+    </div>
+    <dl class="weather" id="weather"></dl>
+  </header>
+
+  <section class="curve" aria-labelledby="curveTitle">
+    <div class="curve-head">
+      <h2 id="curveTitle" aria-live="polite">Expected pickups by hour, all stations</h2>
+      <button class="reset" id="reset" type="button" hidden>Show all stations</button>
+    </div>
+    <div id="curve"></div>
+  </section>
+
+  <section class="main">
+    <div>
+      <h2>Where riders will start</h2>
+      <div id="map" role="region" aria-label="Map of stations sized by expected pickups"></div>
+      <p class="map-note">Circle size shows each station’s expected pickups for the day. Select a station to see its hours.</p>
+    </div>
+    <div>
+      <h2>Busiest stations</h2>
+      <ol class="stations" id="stationList"></ol>
+    </div>
+  </section>
+
+  <footer class="about">
+    <div>
+      <h2>How this forecast is made</h2>
+      <p>A gradient-boosted model (LightGBM) trained on Bluebikes trip records from January 2024 to August 2026 predicts pickups for every station and hour. It combines each station’s usual weekly rhythm with the hourly weather forecast, holidays and university semesters.</p>
+    </div>
+    <div>
+      <h2>How accurate it is</h2>
+      <p id="accuracy"></p>
+      <p id="generated"></p>
+    </div>
+  </footer>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const DATA = __DASHBOARD_DATA__;
+// The key is inserted by 08_predict_tomorrow.R from config/carto_key.txt
+const CARTO_KEY = "__CARTO_KEY__";
+const hasCarto = CARTO_KEY !== "" && !CARTO_KEY.startsWith("__");
+
+const fmt = new Intl.NumberFormat("en-US");
+const SVGNS = "http://www.w3.org/2000/svg";
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function hourLabel(h) {
+  const n = h % 12 === 0 ? 12 : h % 12;
+  return n + (h < 12 ? " am" : " pm");
+}
+function fmtVal(v) {
+  return v >= 10 ? fmt.format(Math.round(v)) : (Math.round(v * 10) / 10).toString();
+}
+function niceStep(max) {
+  const raw = max / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const mult = [1, 2, 2.5, 5, 10].find(m => m * mag >= raw);
+  return mult * mag;
+}
+function el(tag, attrs, text) {
+  const node = document.createElementNS(SVGNS, tag);
+  for (const k in attrs) node.setAttribute(k, attrs[k]);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/* Header */
+const day = new Date(DATA.date + "T12:00:00");
+document.getElementById("dateTitle").textContent =
+  day.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+const sysVals = DATA.system.values;
+const sysPeakIdx = sysVals.indexOf(Math.max(...sysVals));
+document.getElementById("summary").innerHTML =
+  `About <b class="num">${fmt.format(DATA.total)}</b> pickups expected across ` +
+  `<b class="num">${fmt.format(DATA.stations.length)}</b> stations. ` +
+  `The busiest hour starts at <b>${hourLabel(DATA.system.hours[sysPeakIdx])}</b>.`;
+
+const wx = DATA.weather;
+const wetLabel = wx.snow > 0 ? "Snow" : "Rain";
+const wetValue = wx.snow > 0 ? `${wx.snow} in` : `${wx.precip} in`;
+document.getElementById("weather").innerHTML =
+  `<div><dt>High</dt><dd class="num">${wx.high}°F</dd></div>` +
+  `<div><dt>Low</dt><dd class="num">${wx.low}°F</dd></div>` +
+  `<div><dt>${wetLabel}</dt><dd class="num">${wetValue}</dd></div>`;
+
+document.getElementById("accuracy").textContent =
+  `On October and November 2026, months the model never saw in training, a station’s daily total was off by ` +
+  `${DATA.accuracy.daily}% on average, against ${DATA.accuracy.baseline}% for a plain station average. ` +
+  `Single hours are much noisier, so read the hourly bars as the expected level rather than an exact count.`;
+document.getElementById("generated").textContent =
+  `Updated ${DATA.generated}. Trips: Bluebikes System Data. Weather: Open-Meteo. Basemap: ${hasCarto ? "CARTO" : "Esri"}, OpenStreetMap contributors.`;
+
+/* Hourly curve */
+function drawCurve(values, hours) {
+  const W = 1000, H = 250, padL = 48, padR = 6, padT = 34, padB = 30;
+  const peakVal = Math.max(...values);
+  const step = niceStep(peakVal || 1);
+  const top = Math.ceil((peakVal * 1.05) / step) * step || 1;
+  const y = v => padT + (H - padT - padB) * (1 - v / top);
+  const n = values.length;
+  const bw = (W - padL - padR) / n;
+  const peakIdx = values.indexOf(peakVal);
+
+  const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img",
+    "aria-label": `Bar chart of expected pickups for each hour. Peak at ${hourLabel(hours[peakIdx])} with ${fmtVal(peakVal)} pickups.` });
+
+  for (let v = 0; v <= top + 1e-9; v += step) {
+    svg.appendChild(el("line", { class: "grid-line", x1: padL, x2: W - padR, y1: y(v), y2: y(v) }));
+    svg.appendChild(el("text", { class: "axis-text num", x: padL - 10, y: y(v) + 4, "text-anchor": "end" },
+      step < 1 ? v.toFixed(1) : fmt.format(v)));
+  }
+
+  values.forEach((v, i) => {
+    const x = padL + i * bw;
+    const rect = el("rect", {
+      class: "bar" + (i === peakIdx ? " peak" : ""),
+      x: x + bw * 0.14, width: bw * 0.72,
+      y: y(v), height: Math.max(0, y(0) - y(v)), rx: 1.5
+    });
+    rect.appendChild(el("title", {}, `${hourLabel(hours[i])}: ${fmtVal(v)} pickups`));
+    svg.appendChild(rect);
+    if (hours[i] % 3 === 0) {
+      svg.appendChild(el("text", { class: "axis-text", x: x + bw / 2, y: H - 8, "text-anchor": "middle" }, hourLabel(hours[i])));
+    }
+  });
+
+  const px = Math.min(Math.max(padL + peakIdx * bw + bw / 2, padL + 90), W - 110);
+  svg.appendChild(el("text", { class: "peak-label num", x: px, y: y(peakVal) - 10, "text-anchor": "middle" },
+    `Peak at ${hourLabel(hours[peakIdx])}, ${fmtVal(peakVal)} pickups`));
+
+  const box = document.getElementById("curve");
+  box.replaceChildren(svg);
+}
+
+/* Map */
+const map = L.map("map", { scrollWheelZoom: false, zoomControl: true, maxZoom: 16 }).setView([42.358, -71.085], 13);
+// Street labels sit above the station circles but let clicks pass through
+map.createPane("labels");
+map.getPane("labels").style.zIndex = 450;
+map.getPane("labels").style.pointerEvents = "none";
+const markers = new Map();
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+// CARTO Positron / Dark Matter when a key is set, otherwise Esri gray canvas.
+let tiles = [];
+function setTiles() {
+  tiles.forEach(t => map.removeLayer(t));
+  const dark = darkQuery.matches;
+  let base, labels, attribution;
+  if (hasCarto) {
+    const style = dark ? "dark" : "light";
+    const carto = v => `https://basemaps.cartocdn.com/rastertiles/${style}_${v}/{z}/{x}/{y}{r}.png?key=${encodeURIComponent(CARTO_KEY)}`;
+    base = carto("nolabels");
+    labels = carto("only_labels");
+    attribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, &copy; <a href="https://carto.com/attributions">CARTO</a>';
+  } else {
+    const shade = dark ? "Dark" : "Light";
+    const esri = v => `https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_${shade}_Gray_${v}/MapServer/tile/{z}/{y}/{x}`;
+    base = esri("Base");
+    labels = esri("Reference");
+    attribution = "Esri, HERE, Garmin, &copy; OpenStreetMap contributors";
+  }
+  tiles = [
+    L.tileLayer(base, { maxZoom: 16, attribution }).addTo(map),
+    L.tileLayer(labels, { maxZoom: 16, pane: "labels" }).addTo(map)
+  ];
+}
+setTiles();
+
+const maxDaily = Math.max(...DATA.stations.map(s => s.daily));
+const radius = d => 2.5 + 15 * Math.sqrt(d / maxDaily);
+let selectedId = null;
+
+function baseStyle() {
+  return { radius: 0, color: css("--river"), weight: 1, fillColor: css("--river"), fillOpacity: 0.45, opacity: 0.9 };
+}
+function selectedStyle() {
+  return { color: css("--signal"), fillColor: css("--signal"), fillOpacity: 0.85, weight: 2 };
+}
+
+DATA.stations.forEach(s => {
+  const m = L.circleMarker([s.lat, s.lng], { ...baseStyle(), radius: radius(s.daily) })
+    .bindTooltip(`<strong>${esc(s.name)}</strong><br>${fmtVal(s.daily)} pickups expected, busiest at ${hourLabel(s.peak)}`,
+      { direction: "top", offset: [0, -4] })
+    .on("click", () => selectStation(s.id, false))
+    .addTo(map);
+  markers.set(s.id, m);
+});
+
+function restyleMarkers() {
+  markers.forEach((m, id) => {
+    m.setStyle(id === selectedId ? selectedStyle() : { ...baseStyle(), radius: m.getRadius() });
+  });
+}
+
+/* Station list */
+const list = document.getElementById("stationList");
+function sparkPath(vals) {
+  const w = 76, h = 26, max = Math.max(...vals) || 1;
+  return vals.map((v, i) => `${i ? "L" : "M"}${(i / (vals.length - 1) * w).toFixed(1)},${(h - 2 - (v / max) * (h - 4)).toFixed(1)}`).join("");
+}
+DATA.stations.slice(0, 20).forEach((s, i) => {
+  const li = document.createElement("li");
+  li.innerHTML =
+    `<button type="button" data-id="${esc(s.id)}" aria-pressed="false">` +
+      `<span class="rank num">${i + 1}</span>` +
+      `<span><span class="sname">${esc(s.name)}</span><span class="speak">Busiest at ${hourLabel(s.peak)}</span></span>` +
+      `<svg class="spark" viewBox="0 0 76 26" aria-hidden="true"><path d="${sparkPath(s.hourly)}"/></svg>` +
+      `<span class="sdaily num">${fmtVal(s.daily)}</span>` +
+    `</button>`;
+  li.querySelector("button").addEventListener("click", () => selectStation(s.id, true));
+  list.appendChild(li);
+});
+
+/* Selection */
+const resetBtn = document.getElementById("reset");
+const curveTitle = document.getElementById("curveTitle");
+
+function selectStation(id, fly) {
+  const s = DATA.stations.find(x => x.id === id);
+  if (!s) return;
+  selectedId = id;
+  drawCurve(s.hourly, DATA.system.hours);
+  curveTitle.textContent = `Expected pickups by hour at ${s.name}`;
+  resetBtn.hidden = false;
+  list.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.id === id)));
+  restyleMarkers();
+  const m = markers.get(id);
+  if (m) {
+    m.bringToFront();
+    if (fly) map.setView(m.getLatLng(), Math.max(map.getZoom(), 15), { animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+    m.openTooltip();
+  }
+}
+
+function showSystem() {
+  selectedId = null;
+  drawCurve(DATA.system.values, DATA.system.hours);
+  curveTitle.textContent = "Expected pickups by hour, all stations";
+  resetBtn.hidden = true;
+  list.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", "false"));
+  restyleMarkers();
+  map.closeTooltip();
+}
+resetBtn.addEventListener("click", showSystem);
+
+darkQuery.addEventListener("change", () => {
+  setTiles();
+  restyleMarkers();
+  drawCurve(selectedId ? DATA.stations.find(x => x.id === selectedId).hourly : DATA.system.values, DATA.system.hours);
+});
+
+showSystem();
+</script>
+</body>
+</html>

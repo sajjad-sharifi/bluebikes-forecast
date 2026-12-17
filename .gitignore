@@ -1,0 +1,19 @@
+# Raw and processed data (large, and re-downloadable with the scripts)
+data/
+
+# Trained models (rebuilt by 05_train.R and 07_train_forecast.R)
+models/
+
+# Private keys
+config/
+
+# Nightly outputs
+forecasts/
+logs/
+dashboard/index.html
+
+# R and macOS clutter
+.Rhistory
+.RData
+.Rproj.user/
+.DS_Store
