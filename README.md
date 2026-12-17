@@ -4,6 +4,8 @@ A machine learning model that predicts how many Bluebikes will be picked up at e
 
 Built in R with LightGBM, using public Bluebikes trip records and Open-Meteo weather data.
 
+![Nightly forecast dashboard](figures/00_dashboard.png)
+
 ![Daily pickups, actual vs model vs baseline](figures/01_system_daily.png)
 
 ## Results
